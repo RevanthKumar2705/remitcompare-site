@@ -20,9 +20,58 @@
     return Number(n).toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp });
   }
   function methodLabel(m) { return METHOD_LABEL[m] || (m ? m.replace(/_/g, " ") : "—"); }
-  function sourceBadge(src) {
-    var s = SOURCE[src] || { cls: "src-indicative", label: "indicative", title: "Third-party comparison data; approximate" };
-    return '<span class="badge ' + s.cls + '" title="' + s.title + '">' + s.label + "</span>";
+  // A quote from the latest hourly run is "fresh". Anything older means the
+  // provider's own fetch failed since, and we're showing its last good quote
+  // (kept up to max_quote_age_hours on the backend).
+  var FRESH_MINUTES = 75;
+  var MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  function minutesAgo(iso) {
+    return Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  }
+  function agoText(min) {
+    if (min < 1) return "just now";
+    if (min < 60) return min + " min ago";
+    var h = Math.round(min / 60);
+    return h < 48 ? h + " h ago" : Math.round(h / 24) + " days ago";
+  }
+  // Posting times are shown in the poster's own clock (ICICI posts in IST),
+  // e.g. "Dec 15, 5:00 PM IST", so they match the bank's own page.
+  function postedText(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso || "");
+    if (!m) return "";
+    var h = +m[4], ampm = h >= 12 ? "PM" : "AM";
+    h = h % 12 || 12;
+    var tz = /\+05:30$/.test(iso) ? " IST" : "";
+    return MONTHS_SHORT[+m[2] - 1] + " " + (+m[3]) + ", " + h + ":" + m[5] + " " + ampm + tz;
+  }
+  function isThirdParty(q) { return String(q.data_source || "").indexOf("third_party") === 0; }
+
+  function sourceCell(q) {
+    var s, sub, title;
+    var age = minutesAgo(q.collected_at);
+    var fresh = age <= FRESH_MINUTES;
+    if (q.posted_at) {
+      s = { cls: "src-posted", label: "posted rate card" };
+      sub = "as of " + postedText(q.posted_at);
+      title = "The provider's published daily rate card, not a live quote. Cards older than 3 days are dropped.";
+    } else if (isThirdParty(q)) {
+      var who = q.data_source.split(":")[1] === "wise_comparison" ? "Wise feed" : "third party";
+      s = { cls: "src-indicative", label: "via " + who };
+      sub = agoText(age);
+      title = "Someone else's data about this provider (here: Wise's public comparison feed). " +
+        "Indicative only; our own quote takes over whenever we can get one.";
+    } else {
+      s = SOURCE[q.data_source] || { cls: "src-indicative", label: "indicative" };
+      sub = agoText(age);
+      title = (SOURCE[q.data_source] || {}).title || "";
+    }
+    if (!q.posted_at && !fresh) {
+      title += " Not updated in the latest run: the provider didn't answer, so this is its last good quote.";
+    }
+    var freshCls = q.posted_at ? "fresh-posted" : (fresh ? "fresh-ok" : "fresh-stale");
+    return '<span class="badge ' + s.cls + '" title="' + esc(title) + '">' + esc(s.label) + "</span>" +
+      '<span class="fresh ' + freshCls + '" title="' + esc(title) + '">' + esc(sub) + "</span>";
   }
   function nreCell(v) {
     if (v === true) return '<span class="nre-yes" title="Can deposit to NRE accounts">✓</span>';
@@ -42,30 +91,40 @@
   }
 
   // The cells shared by a provider's main row and its folded payment options.
+  // Pay-with and delivery share one cell (delivery on a second line), which
+  // keeps the table narrow enough for Speed and NRE to fit on a laptop.
+  function methodCell(q) {
+    return '<td class="paymethod" data-label="Method"><span class="method-chip">' + methodLabel(q.funding_method) +
+      '</span><span class="method-chip deliv">→ ' + methodLabel(q.delivery_method) + "</span></td>";
+  }
+
   function tailCells(q, src, dst) {
-    return '<td class="num">' + fmt(q.rate, 4) + "</td>" +
-      '<td class="num">' + src + fmt(q.fee, 2) + "</td>" +
-      '<td class="num">' + src + fmt(q.total_paid, 2) + "</td>" +
-      '<td class="num">' + dst + fmt(q.receive_amount, 0) + "</td>" +
-      '<td class="num eff">' + fmt(q.effective_rate, 4) + "</td>" +
-      '<td class="num cost"><span class="' + costCls(q.total_cost_pct) + '">' +
+    return '<td class="num" data-label="Rate">' + fmt(q.rate, 4) + "</td>" +
+      '<td class="num" data-label="Fee">' + src + fmt(q.fee, 2) + "</td>" +
+      '<td class="num" data-label="You pay">' + src + fmt(q.total_paid, 2) + "</td>" +
+      '<td class="num recv" data-label="Received">' + dst + fmt(q.receive_amount, 0) + "</td>" +
+      '<td class="num eff" data-label="₹ per $">' + fmt(q.effective_rate, 4) + "</td>" +
+      '<td class="num cost" data-label="True cost"><span class="' + costCls(q.total_cost_pct) + '">' +
         (q.total_cost_pct != null ? fmt(q.total_cost_pct, 2) + "%" : "—") + "</span></td>" +
-      '<td><span class="method-chip">' + (q.delivery_estimate ? esc(q.delivery_estimate) : "—") + "</span></td>" +
-      "<td>" + nreCell(q.supports_nre) + "</td>" +
-      "<td>" + sourceBadge(q.data_source) + "</td>";
+      '<td class="speed" data-label="Speed"><span class="method-chip">' + (q.delivery_estimate ? esc(q.delivery_estimate) : "—") + "</span></td>" +
+      '<td class="nre" data-label="NRE">' + nreCell(q.supports_nre) + "</td>";
   }
 
   function renderStats(corridor, generatedAt) {
-    var providers = {}, quotes = 0;
+    var providers = {}, direct = {}, quotes = 0;
     Object.keys(corridor.amounts).forEach(function (k) {
       (corridor.amounts[k].quotes || []).forEach(function (q) {
         providers[q.display_name] = true; quotes++;
+        if (!isThirdParty(q)) direct[q.display_name] = true;
       });
     });
+    var nProv = Object.keys(providers).length, nDirect = Object.keys(direct).length;
     var when = new Date(generatedAt);
     var ageMin = Math.max(0, Math.round((Date.now() - when.getTime()) / 60000));
     document.getElementById("stats").innerHTML =
-      '<span class="stat"><b>' + Object.keys(providers).length + "</b> providers compared</span>" +
+      '<span class="stat"><b>' + nProv + "</b> providers compared</span>" +
+      '<span class="stat" title="Quoted from the provider\'s own API, website or rate card; the rest come from Wise\'s comparison feed">' +
+        "<b>" + nDirect + " of " + nProv + "</b> quoted directly</span>" +
       '<span class="stat"><b>' + quotes + "</b> live quotes on this page</span>" +
       '<span class="stat"><b>' + (ageMin < 60 ? ageMin + " min" : Math.round(ageMin / 60) + " h") + "</b> since last collection</span>" +
       '<span class="stat"><b>$0</b> earned from providers</span>';
@@ -209,21 +268,22 @@
         '<td class="rank">' + (i + 1) + "</td>" +
         '<td class="provider">' + esc(q.display_name) +
           (n > 0 ? ' <button type="button" class="expander" data-prov="' + esc(q.provider) +
-                   '">+' + n + " more ways to pay</button>" : "") + "</td>" +
-        '<td><span class="method-chip">' + methodLabel(q.funding_method) + "</span></td>" +
-        '<td><span class="method-chip">' + methodLabel(q.delivery_method) + "</span></td>" +
+                   '">+' + n + " more ways to pay</button>" : "") +
+          // Source + freshness sit under the name so they're always visible,
+          // even on narrow screens where the table scrolls sideways.
+          '<span class="prov-src">' + sourceCell(q) + "</span></td>" +
+        methodCell(q) +
         tailCells(q, src, dst) + "</tr>";
       var extra = g.extras.map(function (e) {
         return '<tr class="extra" data-prov-row="' + esc(e.provider) + '">' +
           '<td class="rank"></td>' +
           '<td class="provider sub">↳ ' + esc(e.display_name) + "</td>" +
-          '<td><span class="method-chip">' + methodLabel(e.funding_method) + "</span></td>" +
-          '<td><span class="method-chip">' + methodLabel(e.delivery_method) + "</span></td>" +
+          methodCell(e) +
           tailCells(e, src, dst) + "</tr>";
       }).join("");
       return head + extra;
     }).join("");
-    rows.innerHTML = html || '<tr><td colspan="13">No fresh quotes right now — check back within the hour.</td></tr>';
+    rows.innerHTML = html || '<tr><td colspan="11">No fresh quotes right now — check back within the hour.</td></tr>';
 
     rows.querySelectorAll(".expander").forEach(function (btn) {
       btn.addEventListener("click", function () {
@@ -310,6 +370,6 @@
     })
     .catch(function (err) {
       document.getElementById("rows").innerHTML =
-        '<tr><td colspan="13">Could not load rate data (' + esc(err.message) + "). Try refreshing.</td></tr>";
+        '<tr><td colspan="11">Could not load rate data (' + esc(err.message) + "). Try refreshing.</td></tr>";
     });
 })();

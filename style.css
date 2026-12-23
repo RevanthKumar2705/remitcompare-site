@@ -202,6 +202,7 @@ td.cost { font-variant-numeric: tabular-nums; }
 .cost-mid { color: var(--gold); }
 .cost-high { color: var(--bad); }
 .method-chip { display: inline-block; font-size: 0.78rem; color: var(--muted); }
+td.paymethod .deliv { display: block; }
 
 /* ---------- badges ---------- */
 .badge {
@@ -213,6 +214,16 @@ td.cost { font-variant-numeric: tabular-nums; }
 .src-official  { background: #e3f2e9; color: #0e6b44; }
 .src-scrape    { background: #e8eef8; color: #2d5296; }
 .src-indicative{ background: #f4ecdf; color: #8a5a12; }
+.src-posted    { background: #eeeaf6; color: #5a3f91; }
+
+/* source badge + freshness, on a line under the provider name */
+.prov-src { display: block; margin-top: 4px; font-weight: 400; }
+.fresh { display: block; margin-top: 2px; font-size: 0.72rem; color: var(--muted); white-space: nowrap; }
+.fresh::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+  margin-right: 5px; vertical-align: 1px; background: currentColor; }
+.fresh-ok     { color: var(--accent); }
+.fresh-stale  { color: var(--gold); }
+.fresh-posted { color: #5a3f91; }
 .nre-yes { color: var(--accent); font-weight: 700; }
 .nre-no  { color: var(--bad); font-weight: 700; }
 .nre-unk { color: var(--muted); }
@@ -285,4 +296,31 @@ footer { border-top: 1px solid var(--line); padding: 18px 0 30px; color: var(--m
   .widget-row { flex-direction: column; }
   .cta { width: 100%; }
   .bar-row { grid-template-columns: 110px 1fr 48px; }
+
+  /* Results table becomes one card per provider: no sideways scrolling, and
+     the numbers that decide the ranking come first. Each cell labels itself
+     from its data-label attribute. */
+  table, tbody, td { display: block; }
+  table { min-width: 0; font-size: 0.9rem; }
+  thead { display: none; }
+  tr.primary, tr.extra.open {
+    display: flex; flex-wrap: wrap; align-items: flex-start; row-gap: 8px;
+    position: relative; padding: 14px 14px 14px 40px;
+    border-bottom: 1px solid var(--line);
+  }
+  td { padding: 0 8px 0 0; border: none; white-space: normal; flex: 0 0 33.33%; }
+  td.num { text-align: left; }
+  td.rank { position: absolute; left: 14px; top: 14px; text-align: left; color: var(--muted); font-weight: 700; }
+  td.provider, td.paymethod { flex-basis: 100%; }
+  td.provider.sub { padding-left: 0; }
+  /* order: provider, the three ranking numbers, method, then the details */
+  td[data-label] { order: 3; }
+  td.recv, td.eff, td.cost { order: 1; font-size: 1rem; }
+  td.paymethod { order: 2; }
+  td.paymethod .deliv { display: inline; margin-left: 6px; }
+  td[data-label]:not(.paymethod)::before {
+    content: attr(data-label); display: block;
+    font-size: 0.66rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.04em; color: var(--muted); white-space: nowrap;
+  }
 }

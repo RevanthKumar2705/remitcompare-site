@@ -6,7 +6,7 @@
   <title>RemitCompare — which provider actually delivers the most rupees?</title>
   <meta name="description" content="Honest USD→INR money transfer comparison. Ranked by rupees actually received per dollar paid — never by advertised rates or signup promos. No affiliate links.">
   <link rel="canonical" href="https://revanthkumar2705.github.io/remitcompare-site/">
-  <link rel="stylesheet" href="style.css?v=1990">
+  <link rel="stylesheet" href="style.css?v=1991">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='80' font-size='80'>₹</text></svg>">
 </head>
 <body>
@@ -88,8 +88,7 @@
             <tr>
               <th class="rank">#</th>
               <th>Provider</th>
-              <th>Pay with</th>
-              <th>Delivery</th>
+              <th>Method</th>
               <th class="num">Rate</th>
               <th class="num">Fee</th>
               <th class="num">You pay</th>
@@ -98,7 +97,6 @@
               <th class="num">True cost</th>
               <th>Speed</th>
               <th>NRE</th>
-              <th>Source</th>
             </tr>
           </thead>
           <tbody id="rows"></tbody>
@@ -159,8 +157,16 @@
         <span class="badge src-official">official API</span> provider's own public quote API
         &nbsp;·&nbsp; <span class="badge src-scrape">provider website</span> read from the live
         calculator, standard rates
-        &nbsp;·&nbsp; <span class="badge src-indicative">indicative</span> third-party data,
+        &nbsp;·&nbsp; <span class="badge src-posted">posted rate card</span> the provider's
+        published daily rate, with its posting time
+        &nbsp;·&nbsp; <span class="badge src-indicative">via Wise feed</span> third-party data,
         approximate until quoted directly
+      </p>
+      <p class="sources-legend">
+        Freshness: <span class="fresh fresh-ok" style="display:inline">green</span> = from the
+        latest hourly run &nbsp;·&nbsp; <span class="fresh fresh-stale" style="display:inline">amber</span>
+        = the provider didn't answer in the latest run, so you're seeing its last good quote
+        (never older than 6 hours).
       </p>
     </section>
 
@@ -252,6 +258,6 @@
     ]
   }
   </script>
-  <script src="app.js?v=1990"></script>
+  <script src="app.js?v=1991"></script>
 </body>
 </html>
